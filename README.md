@@ -1,57 +1,74 @@
 # Dynamic Pricing Analytics Engine
 
-An end-to-end pricing intelligence tool built on **1M+ real e-commerce transactions**.  
-Turns raw sales data into actionable pricing and customer decisions — with a custom-built web dashboard.
+> An end-to-end analytics tool that turns 1 million raw e-commerce transactions into actionable pricing and customer decisions — served through a custom-built web dashboard.
+
+Built with **DuckDB · FastAPI · Prophet · Chart.js** on the [Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) dataset (UCI ML Repository).
 
 ---
 
-## What It Does
+## The Problem
 
-| Business Question | How It's Answered |
-|---|---|
-| Which customers are about to leave? | RFM segmentation using SQL window functions (`NTILE`, `DATEDIFF`) |
-| How much is each customer worth long-term? | Customer Lifetime Value (CLV) via 3-CTE purchase frequency model |
-| Which products drive 80% of revenue? | ABC-XYZ classification — cumulative revenue % + demand variability (`STDDEV/AVG`) |
-| If I raise a product's price, will I sell less? | Price elasticity using `CORR(avg_price, total_qty)` over monthly aggregates |
-| What will revenue look like next 3 months? | Facebook Prophet time series forecast with confidence intervals |
-| Which products should I reprice right now? | Automated recommendations with estimated revenue impact |
+A UK-based gift retailer has 1M+ transactions across 2 years and 40 countries.  
+Their data team can pull revenue reports — but they cannot answer:
+
+- Which customers are about to churn, and which ones are worth saving?
+- Which products should we raise the price on, and which ones will lose sales if we do?
+- What will revenue look like next quarter?
+- Which products are secretly destroying margin through returns?
+
+This project answers all of those questions from a single SQL database.
+
+---
+
+## Features
+
+| Module | Business Question Answered | Key Technique |
+|---|---|---|
+| **RFM Segmentation** | Who are our best customers? Who is about to leave? | `NTILE()` window function — quartile scoring on Recency, Frequency, Monetary |
+| **Customer Lifetime Value** | How much is each customer worth over their lifetime? | 3-CTE model: avg order value × purchase frequency × months active |
+| **ABC-XYZ Classification** | Which products drive 80% of revenue? Which have chaotic demand? | Cumulative revenue % (ABC) + Coefficient of Variation `STDDEV/AVG` (XYZ) |
+| **Price Elasticity** | If I raise the price of Product X, will demand drop? By how much? | `CORR(avg_price, total_qty)` over monthly aggregates per product |
+| **Price Recommendations** | Which products should I reprice right now? What's the revenue impact? | Rule engine on elasticity score + estimated revenue impact at ±10% |
+| **Revenue Forecast** | What will next month's revenue look like? | Facebook Prophet — multiplicative seasonality, monthly frequency |
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| Data storage | **DuckDB** — in-process OLAP SQL (window functions, CTEs, `CORR`, `DATE_TRUNC`) |
-| Data processing | **Pandas** — Excel ingestion, type coercion, histogram binning |
-| Forecasting | **Prophet** — multiplicative seasonality, monthly frequency |
-| Backend API | **FastAPI** — REST endpoints with live filter support |
-| Frontend | **Pure HTML + CSS + JavaScript** — no frameworks, custom design system |
-| Charts | **Chart.js 4.4** — line, bar, doughnut, bubble, scatter |
+**Backend**
+- [DuckDB](https://duckdb.org/) — in-process OLAP SQL engine. All analytical queries run in milliseconds against a 22 MB local database derived from 1M rows of Excel data.
+- [FastAPI](https://fastapi.tiangolo.com/) — REST API layer serving 10 endpoints with live filter support (date range, country)
+- [Prophet](https://facebook.github.io/prophet/) — time series forecasting with confidence intervals
+- [Pandas](https://pandas.pydata.org/) — Excel ingestion, type coercion, histogram binning
+
+**Frontend** — built from scratch, no UI framework
+- Pure HTML + CSS + JavaScript
+- [Chart.js 4.4](https://www.chartjs.org/) — line, bar, doughnut, bubble, and scatter charts
+- Custom dark design system with CSS variables and glassmorphism cards
 
 ---
 
 ## Project Structure
 
 ```
-├── load_data.py              # Loads Excel → transactions.duckdb (run once)
-├── api.py                    # FastAPI backend — 10 REST endpoints
-├── config.py                 # All thresholds and constants
+├── load_data.py              # One-time ETL: Excel → DuckDB (handles 1M rows, ~2 min)
+├── api.py                    # FastAPI: 10 REST endpoints with filter params
+├── config.py                 # All thresholds and constants in one place
 ├── requirements.txt
 │
 ├── analytics/
-│   ├── rfm.py                # RFM segmentation (Champions, At Risk, Lost...)
-│   ├── clv.py                # Customer Lifetime Value per customer
-│   ├── abc_xyz.py            # Product classification by revenue + demand
-│   ├── elasticity.py         # Price sensitivity per product
-│   └── forecast.py           # Revenue forecast — next 3 months
+│   ├── rfm.py                # RFM segmentation — NTILE scoring + segment labelling
+│   ├── clv.py                # Customer Lifetime Value — 3-CTE purchase model
+│   ├── abc_xyz.py            # ABC (revenue share) + XYZ (demand variability) per product
+│   ├── elasticity.py         # Price sensitivity — CORR() over monthly price/qty
+│   └── forecast.py           # Prophet revenue forecast — next 3 months
 │
 ├── static/
-│   ├── index.html            # Dashboard shell — sidebar, topbar, 6 sections
-│   ├── style.css             # Dark design system — glassmorphism, CSS variables
-│   └── app.js                # All chart logic, API fetching, filter state
+│   ├── index.html            # Dashboard layout: sidebar, topbar, 6 analytical sections
+│   ├── style.css             # Dark design system — CSS custom properties, glassmorphism
+│   └── app.js                # All chart rendering, API calls, filter state management
 │
-└── sql/                      # Standalone SQL queries (portfolio reference)
+└── sql/                      # Standalone SQL queries (runnable directly in DuckDB)
     ├── 01_price_elasticity.sql
     ├── 02_margin_leakage.sql
     ├── 03_cohort_retention.sql
@@ -60,19 +77,49 @@ Turns raw sales data into actionable pricing and customer decisions — with a c
 
 ---
 
-## Dashboard Sections
+## Dashboard
 
-**Overview** — Revenue trend by month, top 12 products by revenue, country breakdown
+The dashboard has 6 sections, each with plain-language insight cards at the top so a non-technical user can read the output and know what to do.
 
-**Customers** — Customer groups (Champions, At Risk, Lost, New...), lifetime value distribution
+| Section | What You See |
+|---|---|
+| **Overview** | Revenue trend over time, top 12 products, revenue by country |
+| **Customers** | Customer segments (Champions, At Risk, Lost...), lifetime value distribution |
+| **Products** | Every product named and classified (Star Products, Problem Products, etc.) with search and category filter |
+| **Price Elasticity** | Bubble chart: price sensitivity per product with confidence level |
+| **Recommendations** | Actionable price changes with estimated revenue impact in £ |
+| **Forecast** | 3-month revenue forecast with confidence band |
 
-**Products** — Every product classified and named: Star Products, Core Products, Problem Products etc. Filterable by category with search.
+---
 
-**Price Elasticity** — Bubble chart: which products lose demand when prices rise, which are price-insensitive
+## Key SQL Patterns
 
-**Recommendations** — Actionable price changes per product with estimated revenue impact (£)
+```sql
+-- RFM: rank customers into quartiles on three behavioural dimensions
+SELECT *,
+    NTILE(4) OVER (ORDER BY recency   DESC) AS r_score,
+    NTILE(4) OVER (ORDER BY frequency ASC)  AS f_score,
+    NTILE(4) OVER (ORDER BY monetary  ASC)  AS m_score
+FROM customer_metrics;
 
-**Forecast** — Revenue projection for the next 3 months with confidence band
+-- ABC: identify which products make up the top 80% of revenue
+SUM(total_revenue) OVER (
+    ORDER BY total_revenue DESC
+    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+) / SUM(total_revenue) OVER () AS cumulative_pct
+
+-- XYZ: measure how predictable a product's demand is
+ROUND(STDDEV(monthly_qty) / NULLIF(AVG(monthly_qty), 0), 3) AS cv
+
+-- Price elasticity: statistical correlation between price and demand
+CORR(avg_price, total_qty) AS elasticity_score
+
+-- Month-over-month growth per country
+LAG(revenue) OVER (PARTITION BY Country ORDER BY month) AS prev_month_revenue
+
+-- Cohort retention: days since a customer's first order
+DATEDIFF('month', first_purchase_date, current_activity_date) AS months_since_acquisition
+```
 
 ---
 
@@ -80,59 +127,53 @@ Turns raw sales data into actionable pricing and customer decisions — with a c
 
 [Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) — UCI ML Repository
 
-- 1,067,371 transactions · Dec 2009 – Dec 2011
-- UK-based gift retailer selling to 40+ countries
-- Columns: `Invoice, StockCode, Description, Quantity, InvoiceDate, Price, Customer ID, Country`
+| | |
+|---|---|
+| Rows | 1,067,371 transactions |
+| Period | December 2009 – December 2011 |
+| Source | UK-based online gift retailer |
+| Countries | 40+ |
+| Columns | `Invoice, StockCode, Description, Quantity, InvoiceDate, Price, Customer ID, Country` |
 
-> The Excel file is excluded from this repo (115 MB). Download from the UCI link above and place it at `online_retail_II.xlsx` in the project root.
+> The dataset file is excluded from this repo (115 MB Excel file). Download it from the UCI link above and place it in the project root as `online_retail_II.xlsx`.
 
 ---
 
-## Setup & Run
+## Setup
 
 ```bash
-# 1. Clone and install dependencies
-git clone <your-repo-url>
-cd <project-folder>
+# 1. Clone the repository
+git clone https://github.com/MERYEMELOSMANI/pricing-analytics-engine.git
+cd pricing-analytics-engine
+
+# 2. Install dependencies
 pip install -r requirements.txt
 
-# 2. Download the dataset from UCI and place it in the project root as:
+# 3. Download the dataset from UCI and place it in the project root:
 #    online_retail_II.xlsx
 
-# 3. Load data into DuckDB (run once — takes ~2 minutes)
+# 4. Build the DuckDB database (run once — reads both Excel sheets, ~2 minutes)
 python load_data.py
 
-# 4. Start the API server
+# 5. Start the API server
 python api.py
 
-# 5. Open the dashboard
+# 6. Open the dashboard
 #    http://localhost:8000
 ```
 
 ---
 
-## Key SQL Patterns
+## Design Decisions
 
-```sql
--- RFM scoring: quartile ranking per metric
-NTILE(4) OVER (ORDER BY recency DESC)   AS r_score,
-NTILE(4) OVER (ORDER BY frequency ASC)  AS f_score,
-NTILE(4) OVER (ORDER BY monetary ASC)   AS m_score
+**Why DuckDB instead of PostgreSQL or SQLite?**  
+DuckDB is purpose-built for analytical queries on columnar data. Running `CORR()`, `NTILE()`, and `SUM() OVER()` window functions on 1M rows takes under 200ms locally — no server setup required.
 
--- ABC classification: cumulative revenue percentage
-SUM(total_revenue) OVER (ORDER BY total_revenue DESC
-    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
-    / SUM(total_revenue) OVER () AS cumulative_pct
+**Why FastAPI instead of Streamlit?**  
+Streamlit is fast to prototype but produces identical-looking dashboards. FastAPI + vanilla JS gives full design control and demonstrates both backend API design and frontend skills separately.
 
--- XYZ classification: demand variability (coefficient of variation)
-ROUND(STDDEV(qty) / NULLIF(AVG(qty), 0), 3) AS cv
+**Why Prophet for forecasting?**  
+The dataset has strong yearly seasonality (gift retail peaks in Q4). Prophet handles this natively with multiplicative seasonality mode and produces calibrated confidence intervals without hyperparameter tuning.
 
--- Price elasticity: correlation of price vs demand
-CORR(avg_price, total_qty) AS elasticity_score
-
--- Month-over-month growth per country
-LAG(revenue) OVER (PARTITION BY Country ORDER BY month) AS prev_revenue
-
--- Customer Lifetime Value
-(total_revenue / total_orders) * (total_orders / months_active) * months_active AS clv
-```
+**Why plain-language insights?**  
+Analytics tools that show data without interpretation put the burden on the user. Every section summarises the key finding in one sentence — e.g. "42 products lose demand when prices rise. Avoid raising prices on these."

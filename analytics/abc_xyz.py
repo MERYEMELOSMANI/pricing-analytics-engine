@@ -1,8 +1,42 @@
+"""
+ABC-XYZ Product Classification
+-------------------------------
+Classifies every product along two independent dimensions:
+
+  ABC — revenue contribution
+    A : top products that together make up 80% of total revenue
+    B : next tier, cumulative 80–95% of revenue
+    C : everything else (bottom 5% of revenue contribution)
+
+  XYZ — demand predictability (Coefficient of Variation = stddev / mean)
+    X : CV ≤ 0.50  — stable, predictable demand month to month
+    Y : CV ≤ 1.00  — variable demand (seasonal or promotional spikes)
+    Z : CV > 1.00  — unpredictable / erratic demand
+
+The combined label (e.g. "AX" = Star Product, "CZ" = Problem Product)
+gives a clear inventory and pricing action per product.
+
+Thresholds are configurable in config.py.
+"""
+
 import pandas as pd
 from config import ABC_A_THRESHOLD, ABC_B_THRESHOLD, XYZ_X_THRESHOLD, XYZ_Y_THRESHOLD
 
 
 def compute_abc_xyz(con) -> pd.DataFrame:
+    """
+    Classify all non-service products by revenue contribution and demand variability.
+
+    Uses two separate SQL queries:
+      1. ABC: cumulative SUM() OVER() window to rank by revenue share
+      2. XYZ: monthly quantity aggregation → STDDEV/AVG per product
+
+    Returns
+    -------
+    pd.DataFrame with columns:
+        StockCode, Description_clean, total_revenue, cumulative_pct,
+        abc, avg_qty, std_qty, cv, xyz, abc_xyz
+    """
     abc_sql = """
     WITH product_revenue AS (
         SELECT
@@ -73,6 +107,7 @@ def compute_abc_xyz(con) -> pd.DataFrame:
 
 
 def abc_xyz_summary(df: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate by abc_xyz class — product count, total revenue, avg CV."""
     return (
         df.groupby("abc_xyz")
         .agg(

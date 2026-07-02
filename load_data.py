@@ -1,3 +1,22 @@
+"""
+ETL: Excel → DuckDB
+--------------------
+Reads both sheets of the Online Retail II Excel file (~115 MB, 1M+ rows),
+concatenates them, enforces column types, and writes a single `transactions`
+table to a local DuckDB file (transactions.duckdb).
+
+Run this script once before starting the API server.
+Expected runtime: ~2 minutes on a standard laptop.
+
+Derived columns added during ingestion (expected to already exist in the file):
+  LineRevenue  : Price × Quantity (for each line item)
+  IsReturn     : 1 if Invoice starts with "C" (credit note)
+  IsService    : 1 if StockCode is non-product (POSTAGE, DOT, MANUAL, etc.)
+  HasCustomerID: 1 if Customer ID is not null
+  PriceIssue   : 1 if Price <= 0
+  Description_clean : Description stripped of leading/trailing whitespace
+"""
+
 import pandas as pd
 import duckdb
 from pathlib import Path

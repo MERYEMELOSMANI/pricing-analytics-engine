@@ -1,9 +1,43 @@
+"""
+Revenue Forecasting
+-------------------
+Forecasts monthly revenue for a given country using Facebook Prophet.
+
+Model configuration:
+  - yearly_seasonality = True   : captures Q4 gift-retail peak
+  - weekly_seasonality = False  : monthly data has no weekly signal
+  - daily_seasonality  = False  : same reason
+  - seasonality_mode   = "multiplicative"
+      Revenue scales with the base level — a 30% Q4 uplift on £1M is different
+      from a 30% uplift on £100k. Multiplicative mode handles this correctly.
+
+Training data: all historical monthly revenue for the selected country.
+Forecast horizon: 3 months ahead (periods=3, freq="MS" = month start).
+
+Returns both the historical series and the forecast with confidence intervals
+(yhat_lower / yhat_upper), which are rendered as a shaded band in the dashboard.
+"""
+
 import pandas as pd
 from prophet import Prophet
 from config import FORECAST_PERIODS
 
 
 def compute_forecast(con, country: str) -> dict:
+    """
+    Fit Prophet on historical monthly revenue and forecast 3 months ahead.
+
+    Parameters
+    ----------
+    con     : duckdb.DuckDBPyConnection
+    country : str — e.g. "United Kingdom"
+
+    Returns
+    -------
+    dict with keys:
+        "history"  : DataFrame(date, revenue)
+        "forecast" : DataFrame(date, forecast, lower_bound, upper_bound)
+    """
     sql = f"""
     SELECT
         DATE_TRUNC('month', InvoiceDate)::DATE AS ds,

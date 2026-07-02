@@ -1,8 +1,45 @@
+"""
+Price Elasticity Analysis
+--------------------------
+Measures how sensitive each product's demand is to its own price changes.
+
+Method:
+  For each product, aggregate monthly average price and total quantity sold.
+  Then compute the Pearson correlation between price and quantity across months:
+
+    CORR(avg_price, total_qty) → elasticity_score
+
+  Interpretation:
+    score < -0.5  : High Elasticity    — raising price noticeably reduces demand
+    score < 0     : Moderate Elasticity — some sensitivity
+    score ≥ 0     : Inelastic / Premium — demand does not decrease with higher price
+
+Quality filters applied before computing correlation:
+  - Minimum 3 months of data per product (ELASTICITY_MIN_MONTHS)
+  - Price must have varied across months (STDDEV > ELASTICITY_MIN_STDDEV)
+  - Quantity must have varied (STDDEV > 0)
+  - CORR() must return a non-null value (requires variance on both sides)
+
+Note: This is a simplified proxy for elasticity. True price elasticity of
+demand requires controlled price experiments. This correlation-based approach
+captures price sensitivity signals from naturally occurring price variation.
+"""
+
 import pandas as pd
 from config import ELASTICITY_MIN_MONTHS, ELASTICITY_MIN_STDDEV
 
 
 def compute_elasticity(con, start_date: str, end_date: str, countries: list) -> pd.DataFrame:
+    """
+    Compute price elasticity scores per product within a date/country filter.
+
+    Returns
+    -------
+    pd.DataFrame with columns:
+        StockCode, Description_clean, elasticity_score, price_stddev,
+        avg_price, avg_monthly_qty, est_annual_revenue, months_observed,
+        elasticity_label, confidence
+    """
     country_list = "', '".join(countries)
 
     sql = f"""
@@ -60,6 +97,20 @@ def compute_elasticity(con, start_date: str, end_date: str, countries: list) -> 
 
 
 def compute_price_recommendations(elasticity_df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Generate a pricing action and estimated revenue impact for each product.
+
+    Logic:
+      - High elasticity + above-median price  → "Consider 10% price reduction"
+      - Inelastic + below-median price        → "Room to increase price"
+      - Moderate elasticity                   → "Monitor — moderate sensitivity"
+      - Otherwise                             → "No action needed"
+
+    revenue_impact_10pct estimates the revenue change from a 10% price move,
+    using: est_annual_revenue × elasticity_score × 0.10
+
+    Only includes products with High or Medium confidence elasticity scores.
+    """
     df = elasticity_df[elasticity_df["confidence"].isin(["High", "Medium"])].copy()
 
     median_price = df["avg_price"].median()

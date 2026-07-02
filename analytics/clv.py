@@ -1,8 +1,37 @@
+"""
+Customer Lifetime Value (CLV)
+-----------------------------
+Estimates how much revenue each customer is worth over their active lifetime
+using a simplified historical CLV formula:
+
+    CLV = avg_order_value × purchase_frequency × months_active
+
+Where:
+    avg_order_value   = total_revenue / total_orders
+    purchase_frequency = total_orders / months_active
+
+This is a historical (backward-looking) CLV — it measures what a customer
+has actually contributed, not a probabilistic future projection.
+
+Customers are then tiered into Low / Mid / High Value using percentile
+cutoffs defined in config.py (CLV_MID_TIER, CLV_TOP_TIER).
+"""
+
 import pandas as pd
 from config import CLV_TOP_TIER, CLV_MID_TIER
 
 
 def compute_clv(con) -> pd.DataFrame:
+    """
+    Compute historical CLV for all customers with at least one purchase.
+
+    Returns
+    -------
+    pd.DataFrame with columns:
+        customer_id, first_purchase, last_purchase, total_revenue,
+        total_orders, months_active, avg_order_value, purchase_frequency,
+        clv (£), clv_tier (Low / Mid / High Value)
+    """
     sql = """
     WITH orders AS (
         SELECT "Customer ID", Invoice, InvoiceDate, LineRevenue
@@ -48,6 +77,7 @@ def compute_clv(con) -> pd.DataFrame:
 
 
 def clv_summary(clv_df: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate CLV output by tier for dashboard summary cards."""
     return (
         clv_df.groupby("clv_tier", observed=True)
         .agg(

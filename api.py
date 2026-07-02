@@ -1,3 +1,31 @@
+"""
+FastAPI Backend — Pricing Analytics Engine
+------------------------------------------
+Serves 10 REST endpoints backed by DuckDB analytical queries.
+All endpoints that accept filters take these query parameters:
+  start     : ISO date string (e.g. "2010-01-01")
+  end       : ISO date string (e.g. "2011-12-09")
+  countries : comma-separated country names (e.g. "United Kingdom,France")
+
+Endpoints
+---------
+GET /                       → serves static/index.html (the dashboard)
+GET /api/filters            → min/max dates and available countries
+GET /api/kpis               → revenue, orders, customers, AOV, return rate
+GET /api/revenue            → monthly revenue per country with MoM growth
+GET /api/top-products       → top 12 products by revenue
+GET /api/country-revenue    → revenue breakdown by country
+GET /api/rfm                → RFM segment summary + customer sample
+GET /api/clv                → CLV summary by tier + histogram data
+GET /api/abc-xyz            → product classification summary + full product list
+GET /api/elasticity         → price elasticity scores + price recommendations
+GET /api/forecast           → Prophet revenue forecast for a given country
+
+Start the server:
+    python api.py
+    → http://localhost:8000
+"""
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse

@@ -1,6 +1,21 @@
+"""
+RFM Segmentation
+----------------
+Scores every customer on three behavioural dimensions:
+  - Recency   : how recently they placed an order (days since last purchase)
+  - Frequency : how often they buy (distinct invoices)
+  - Monetary  : how much they spend in total (£)
+
+Each dimension is ranked into quartiles (1–4) using SQL NTILE(), producing a
+3-digit score (e.g. "444" = best on all three). The score is then mapped to a
+human-readable segment label (Champion, At Risk, Lost, etc.).
+
+Requires: transactions table in DuckDB with columns
+  Customer ID, InvoiceDate, LineRevenue, Invoice, IsReturn, HasCustomerID, Price
+"""
+
 import pandas as pd
 from config import RFM_QUARTILES, RFM_MIN_TRANSACTIONS
-
 
 
 SEGMENT_MAP = {
@@ -19,6 +34,21 @@ SEGMENT_MAP = {
 }
 
 def compute_rfm(con, as_of_date: str) -> pd.DataFrame:
+    """
+    Compute RFM scores for all qualifying customers as of a given date.
+
+    Parameters
+    ----------
+    con : duckdb.DuckDBPyConnection
+    as_of_date : str  — ISO date string (e.g. "2011-12-09") used as the
+                        reference point for recency calculation.
+
+    Returns
+    -------
+    pd.DataFrame with columns:
+        customer_id, recency (days), frequency (orders), monetary (£),
+        r_score, f_score, m_score (1–4), rfm_score ("111"–"444"), rfm_label
+    """
     sql = f"""
     WITH raw AS (
         SELECT "Customer ID", InvoiceDate, LineRevenue, Invoice
@@ -55,6 +85,7 @@ def compute_rfm(con, as_of_date: str) -> pd.DataFrame:
     return df
 
 def segment_summary(rfm_df: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate RFM output by segment label for dashboard summary cards."""
     summary = (
         rfm_df.groupby("rfm_label")
         .agg(
