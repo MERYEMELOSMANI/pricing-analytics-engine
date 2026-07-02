@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pricing Engine</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">PE</div>
+      <div>
+        <div class="logo-text">PricingEngine</div>
+        <span class="logo-sub">Analytics Platform</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Analytics</div>
+      <div class="nav-item active" data-section="overview">Overview <span class="nav-badge">Live</span></div>
+      <div class="nav-item" data-section="customers">Customers</div>
+      <div class="nav-item" data-section="products">Products</div>
+      <div class="nav-section-label">Pricing</div>
+      <div class="nav-item" data-section="elasticity">Elasticity</div>
+      <div class="nav-item" data-section="recommendations">Recommendations</div>
+      <div class="nav-item" data-section="forecast">Forecast</div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="db-stat">
+        <div class="db-dot"></div>
+        <div class="db-stat-text"><strong>1.07M</strong> transactions loaded</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main ───────────────────────────────────────────────────────────── -->
+  <div class="main">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div>
+        <div class="topbar-title" id="topbar-title">Overview</div>
+        <div class="topbar-sub" id="topbar-sub">Revenue performance and key metrics</div>
+      </div>
+      <div class="filters">
+        <input type="date" class="filter-input" id="start-date">
+        <span class="filter-sep">→</span>
+        <input type="date" class="filter-input" id="end-date">
+
+        <div class="multi-select-wrapper">
+          <div class="multi-select-trigger" id="country-trigger">
+            <span id="country-label">1 country</span>
+            <span class="multi-select-arrow">▾</span>
+          </div>
+          <div class="multi-select-dropdown" id="country-dropdown">
+            <div class="dropdown-search"><input type="text" id="country-search" placeholder="Search countries..."></div>
+            <div class="dropdown-actions">
+              <button class="dropdown-action-btn" id="select-all-btn">Select all</button>
+              <button class="dropdown-action-btn" id="clear-btn">Clear</button>
+            </div>
+            <div class="dropdown-list" id="country-list"></div>
+          </div>
+        </div>
+
+        <button class="apply-btn" id="apply-btn">Apply filters</button>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <div class="content">
+
+      <!-- KPI Row (always visible) -->
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-icon">💰</div>
+          <div class="kpi-label">Total Revenue</div>
+          <div class="kpi-value" id="kpi-revenue">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">🧾</div>
+          <div class="kpi-label">Orders</div>
+          <div class="kpi-value" id="kpi-orders">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">👤</div>
+          <div class="kpi-label">Customers</div>
+          <div class="kpi-value" id="kpi-customers">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">🛒</div>
+          <div class="kpi-label">Avg Order Value</div>
+          <div class="kpi-value" id="kpi-aov">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">↩️</div>
+          <div class="kpi-label">Return Rate</div>
+          <div class="kpi-value" id="kpi-return">—</div>
+        </div>
+      </div>
+
+      <!-- ── Overview ──────────────────────────────────────────────────── -->
+      <div class="section active" id="section-overview">
+        <div class="insight-strip" id="overview-insights"></div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Monthly Revenue</span>
+            <span class="card-badge badge-cyan">Live</span>
+          </div>
+          <div class="chart-wrap h-300"><canvas id="chart-revenue"></canvas></div>
+        </div>
+        <div class="grid-3-2">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Top Products by Revenue</span>
+              <button class="download-btn" onclick="downloadCSV('top-products')">↓ CSV</button>
+            </div>
+            <div class="chart-wrap h-300"><canvas id="chart-top-products"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Revenue by Country</span></div>
+            <div class="chart-wrap h-300"><canvas id="chart-country"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Customers ─────────────────────────────────────────────────── -->
+      <div class="section" id="section-customers">
+        <div class="insight-strip" id="rfm-insights"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Customer Groups</span>
+              <span class="card-badge badge-purple">Segmentation</span>
+            </div>
+            <div class="chart-wrap h-260"><canvas id="chart-rfm-bar"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Segment Distribution</span></div>
+            <div class="chart-wrap h-260"><canvas id="chart-rfm-donut"></canvas></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">How Much Each Customer Group Is Worth</span>
+              <span class="card-badge badge-amber">Lifetime Value</span>
+            </div>
+            <div class="chart-wrap h-240"><canvas id="chart-clv-bar"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">CLV Distribution</span></div>
+            <div class="chart-wrap h-240"><canvas id="chart-clv-hist"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Products ──────────────────────────────────────────────────── -->
+      <div class="section" id="section-products">
+        <div class="insight-strip" id="products-insights"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">How many products are in each category</span>
+            </div>
+            <div class="chart-wrap h-260"><canvas id="chart-abc-count"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Revenue generated by each category</span></div>
+            <div class="chart-wrap h-260"><canvas id="chart-abc-rev"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Revenue vs Demand Unpredictability — each dot is a product</span>
+            <button class="download-btn" onclick="downloadCSV('abc-xyz')">↓ CSV</button>
+          </div>
+          <div class="chart-wrap h-300"><canvas id="chart-abc-scatter"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">What each product category means</span></div>
+          <table class="data-table">
+            <thead><tr><th>Category</th><th>Revenue</th><th>Demand</th><th>What to do</th></tr></thead>
+            <tbody>
+              <tr><td><span class="pill pill-cyan">Star Products</span></td><td>High</td><td>Predictable</td><td>Your goldmine — protect their price, never run out of stock</td></tr>
+              <tr><td><span class="pill pill-purple">Core Products</span></td><td>High</td><td>Somewhat variable</td><td>Watch for seasonal patterns before changing prices</td></tr>
+              <tr><td><span class="pill pill-amber">Unpredictable Winners</span></td><td>High</td><td>Chaotic</td><td>High value but risky — investigate what drives the spikes</td></tr>
+              <tr><td><span class="pill pill-green">Steady Performers</span></td><td>Medium</td><td>Predictable</td><td>Reliable — keep them stocked and priced consistently</td></tr>
+              <tr><td><span class="pill pill-sky">Reliable Mid-Range</span></td><td>Medium</td><td>Somewhat variable</td><td>Monitor closely, small price tests are safe</td></tr>
+              <tr><td><span class="pill pill-pink">Volatile Mid-Range</span></td><td>Medium</td><td>Chaotic</td><td>Medium risk — avoid aggressive pricing changes</td></tr>
+              <tr><td><span class="pill pill-lime">Low-Value Regulars</span></td><td>Low</td><td>Predictable</td><td>Not much revenue but steady — consider bundling with Stars</td></tr>
+              <tr><td><span class="pill pill-amber">Slow Movers</span></td><td>Low</td><td>Somewhat variable</td><td>Low priority — reduce stock levels, consider promotions</td></tr>
+              <tr><td><span class="pill" style="background:rgba(107,114,128,0.15);color:#9ca3af">Problem Products</span></td><td>Low</td><td>Chaotic</td><td>Little revenue and unpredictable demand — consider discontinuing</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Product name list -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">All Products</span>
+            <div style="display:flex;gap:8px;align-items:center;margin-left:auto">
+              <input type="text" id="product-search" class="filter-input" placeholder="Search product name..." style="width:200px;font-size:12px">
+              <button class="download-btn" onclick="downloadCSV('abc-xyz')">↓ CSV</button>
+            </div>
+          </div>
+          <div class="product-filter-tabs" id="product-filter-tabs">
+            <button class="ptab active" data-cls="">All</button>
+            <button class="ptab" data-cls="AX">Star Products</button>
+            <button class="ptab" data-cls="AY">Core Products</button>
+            <button class="ptab" data-cls="AZ">Unpredictable Winners</button>
+            <button class="ptab" data-cls="BX">Steady Performers</button>
+            <button class="ptab" data-cls="BY">Reliable Mid-Range</button>
+            <button class="ptab" data-cls="BZ">Volatile Mid-Range</button>
+            <button class="ptab" data-cls="CX">Low-Value Regulars</button>
+            <button class="ptab" data-cls="CY">Slow Movers</button>
+            <button class="ptab" data-cls="CZ">Problem Products</button>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Product Name</th><th>Category</th><th>Total Revenue</th><th>Avg Monthly Sales</th><th>Demand</th></tr></thead>
+              <tbody id="product-list-body"></tbody>
+            </table>
+          </div>
+          <div id="product-list-count" style="font-size:11px;color:var(--text-3);margin-top:10px;padding:0 2px"></div>
+        </div>
+      </div>
+
+      <!-- ── Elasticity ─────────────────────────────────────────────────── -->
+      <div class="section" id="section-elasticity">
+        <div class="insight-strip" id="elasticity-insights"></div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Price Elasticity — Bubble Chart</span>
+            <span class="card-badge badge-red">Sensitivity</span>
+          </div>
+          <div style="font-size:11px;color:var(--text-3);margin-bottom:12px;">
+            Negative score = elastic (price ↑ → demand ↓). Positive = inelastic / premium. Bubble size = avg monthly quantity.
+          </div>
+          <div class="chart-wrap h-380"><canvas id="chart-elasticity"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Elasticity Table</span>
+            <button class="download-btn" onclick="downloadCSV('elasticity')">↓ CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Product</th><th>Elasticity</th><th>Avg Price</th><th>Qty/Month</th><th>Confidence</th><th>Category</th></tr></thead>
+              <tbody id="elasticity-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Recommendations ────────────────────────────────────────────── -->
+      <div class="section" id="section-recommendations">
+        <div class="insight-strip" id="rec-insights"></div>
+        <div class="grid-2-1">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Revenue Impact of 10% Price Move</span>
+              <button class="download-btn" onclick="downloadCSV('recommendations')">↓ CSV</button>
+            </div>
+            <div class="chart-wrap h-340"><canvas id="chart-rec-impact"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Actions Distribution</span></div>
+            <div class="chart-wrap h-340"><canvas id="chart-rec-donut"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Recommendations Table</span></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Product</th><th>Elasticity</th><th>Avg Price</th><th>Action</th><th>Revenue Impact</th></tr></thead>
+              <tbody id="rec-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Forecast ───────────────────────────────────────────────────── -->
+      <div class="section" id="section-forecast">
+        <div class="insight-strip" id="forecast-insights"></div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Revenue Forecast — Prophet Model</span>
+            <span class="card-badge badge-purple">3-Month Ahead</span>
+          </div>
+          <div class="chart-wrap h-380"><canvas id="chart-forecast"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Forecast Table</span></div>
+          <table class="data-table">
+            <thead><tr><th>Month</th><th>Forecast (£)</th><th>Low Estimate (£)</th><th>High Estimate (£)</th></tr></thead>
+            <tbody id="forecast-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<script src="/static/app.js"></script>
+</body>
+</html>
