@@ -40,8 +40,6 @@ def compute_elasticity(con, start_date: str, end_date: str, countries: list) -> 
         avg_price, avg_monthly_qty, est_annual_revenue, months_observed,
         elasticity_label, confidence
     """
-    country_list = "', '".join(countries)
-
     sql = f"""
     WITH monthly_stats AS (
         SELECT
@@ -56,9 +54,9 @@ def compute_elasticity(con, start_date: str, end_date: str, countries: list) -> 
           AND Price > 0
           AND Quantity > 0
           AND IsService = 0
-          AND InvoiceDate >= '{start_date}'
-          AND InvoiceDate <= '{end_date}'
-          AND Country IN ('{country_list}')
+          AND InvoiceDate >= ?
+          AND InvoiceDate <= ?
+          AND Country = ANY(?)
         GROUP BY StockCode, Description_clean, DATE_TRUNC('month', InvoiceDate)
     ),
     elasticity AS (
@@ -93,7 +91,7 @@ def compute_elasticity(con, start_date: str, end_date: str, countries: list) -> 
     ORDER BY ABS(elasticity_score) DESC
     """
 
-    return con.execute(sql).df()
+    return con.execute(sql, [start_date, end_date, countries]).df()
 
 
 def compute_price_recommendations(elasticity_df: pd.DataFrame) -> pd.DataFrame:

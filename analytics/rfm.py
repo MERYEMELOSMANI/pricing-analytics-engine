@@ -60,7 +60,7 @@ def compute_rfm(con, as_of_date: str) -> pd.DataFrame:
     metrics AS (
         SELECT
             "Customer ID",
-            DATEDIFF('day', MAX(InvoiceDate)::DATE, '{as_of_date}'::DATE) AS recency,
+            DATEDIFF('day', MAX(InvoiceDate)::DATE, ?::DATE) AS recency,
             COUNT(DISTINCT Invoice)                                         AS frequency,
             ROUND(SUM(LineRevenue), 2)                                      AS monetary
         FROM raw
@@ -79,7 +79,7 @@ def compute_rfm(con, as_of_date: str) -> pd.DataFrame:
     FROM scored
     """
 
-    df = con.execute(sql).df()
+    df = con.execute(sql, [as_of_date]).df()
     df = df.rename(columns={"Customer ID": "customer_id"})
     df["rfm_label"] = df["rfm_score"].map(SEGMENT_MAP).fillna("Potential")
     return df

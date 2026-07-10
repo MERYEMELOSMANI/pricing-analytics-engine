@@ -38,7 +38,7 @@ def compute_forecast(con, country: str) -> dict:
         "history"  : DataFrame(date, revenue)
         "forecast" : DataFrame(date, forecast, lower_bound, upper_bound)
     """
-    sql = f"""
+    sql = """
     SELECT
         DATE_TRUNC('month', InvoiceDate)::DATE AS ds,
         ROUND(SUM(LineRevenue), 2)             AS y
@@ -46,12 +46,16 @@ def compute_forecast(con, country: str) -> dict:
     WHERE IsReturn = 0
       AND Price > 0
       AND Quantity > 0
-      AND Country = '{country}'
+      AND Country = ?
     GROUP BY DATE_TRUNC('month', InvoiceDate)::DATE
     ORDER BY ds
     """
 
-    history = con.execute(sql).df()
+    history = con.execute(sql, [country]).df()
+
+    if len(history) < 2:
+        raise ValueError(f"Not enough monthly history to forecast for '{country}' ({len(history)} month(s) of data)")
+
     history["ds"] = pd.to_datetime(history["ds"])
 
     model = Prophet(
