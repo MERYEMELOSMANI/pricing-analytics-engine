@@ -67,12 +67,19 @@ def compute_clv(con) -> pd.DataFrame:
     df = con.execute(sql).df()
     df = df.rename(columns={"Customer ID": "customer_id"})
 
-    df["clv_tier"] = pd.qcut(
-        df["clv"],
-        q=[0, CLV_MID_TIER, CLV_TOP_TIER, 1.0],
-        labels=["Low Value", "Mid Value", "High Value"],
-        duplicates="drop",
-    )
+    try:
+        df["clv_tier"] = pd.qcut(
+            df["clv"],
+            q=[0, CLV_MID_TIER, CLV_TOP_TIER, 1.0],
+            labels=["Low Value", "Mid Value", "High Value"],
+            duplicates="drop",
+        )
+    except ValueError:
+        # Too few distinct CLV values to split into 3 tiers (small customer base) —
+        # qcut can't assign 3 labels once duplicate bin edges collapse.
+        df["clv_tier"] = pd.Categorical(
+            ["Mid Value"] * len(df), categories=["Low Value", "Mid Value", "High Value"]
+        )
     return df
 
 
