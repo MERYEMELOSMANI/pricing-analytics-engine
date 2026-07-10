@@ -222,10 +222,10 @@ async function loadOverview() {
 
   setInsights('overview-insights', [
     topProduct ? insight('cyan', '🏆',
-      `Your best-selling product is <strong>${truncate(topProduct.name, 40)}</strong>, bringing in <strong>£${fmtNum(topProduct.revenue)}</strong> in revenue.`)
+      `Your best-selling product is <strong>${escapeHtml(truncate(topProduct.name, 40))}</strong>, bringing in <strong>£${fmtNum(topProduct.revenue)}</strong> in revenue.`)
       : '',
     topCountry ? insight('purple', '🌍',
-      `<strong>${topCountry.Country}</strong> accounts for <strong>${topCountryPct}%</strong> of all revenue. ${cntryData.length > 1 ? `You sell across ${cntryData.length} countries.` : ''}`)
+      `<strong>${escapeHtml(topCountry.Country)}</strong> accounts for <strong>${topCountryPct}%</strong> of all revenue. ${cntryData.length > 1 ? `You sell across ${cntryData.length} countries.` : ''}`)
       : '',
     momText ? insight('green', '📈', momText) : '',
   ].join(''));
@@ -491,7 +491,7 @@ async function loadProducts() {
     const shown = filtered.slice(0, 200);
     document.getElementById('product-list-body').innerHTML = shown.map(p => `
       <tr>
-        <td style="font-weight:500;color:var(--text-1)">${p.Description_clean || '—'}</td>
+        <td style="font-weight:500;color:var(--text-1)">${escapeHtml(p.Description_clean) || '—'}</td>
         <td><span class="pill ${classColorsPill[p.abc_xyz] || ''}" style="${!classColorsPill[p.abc_xyz] ? 'background:rgba(107,114,128,0.15);color:#9ca3af' : ''}">${CLASS_NAMES[p.abc_xyz] || p.abc_xyz}</span></td>
         <td>£${fmtNum(p.total_revenue || 0)}</td>
         <td>${Math.round(p.avg_qty || 0).toLocaleString('en-GB')} units/month</td>
@@ -590,7 +590,7 @@ async function loadElasticity() {
   const tbody = document.getElementById('elasticity-table');
   tbody.innerHTML = el.slice(0, 60).map(e => `
     <tr>
-      <td>${truncate(e.Description_clean, 36)}</td>
+      <td>${escapeHtml(truncate(e.Description_clean, 36))}</td>
       <td style="color:${e.elasticity_score < 0 ? C.red : C.green}">${e.elasticity_score?.toFixed(3) ?? '—'}</td>
       <td>£${e.avg_price?.toFixed(2) ?? '—'}</td>
       <td>${Math.round(e.avg_monthly_qty ?? 0)}</td>
@@ -684,7 +684,7 @@ async function loadRecommendations() {
 
   document.getElementById('rec-table').innerHTML = rec.slice(0, 60).map(r => `
     <tr>
-      <td>${truncate(r.Description_clean, 36)}</td>
+      <td>${escapeHtml(truncate(r.Description_clean, 36))}</td>
       <td style="color:${r.elasticity_score < 0 ? C.red : C.green}">${r.elasticity_score?.toFixed(3) ?? '—'}</td>
       <td>£${r.avg_price?.toFixed(2) ?? '—'}</td>
       <td style="color:${actionColors[r.suggested_action] || C.text2};font-size:11px">${r.suggested_action}</td>
@@ -800,7 +800,7 @@ async function loadForecast() {
 
     setInsights('forecast-insights', [
       insight('cyan', '🔮',
-        `Based on past sales patterns, <strong>${country}</strong> is expected to generate <strong>£${fmtNum(next.forecast)}</strong> next month${change !== null ? ` — that's ${change >= 0 ? '<strong style="color:#10b981">+' : '<strong style="color:#ef4444">'}${change}%</strong> vs this month` : ''}.`),
+        `Based on past sales patterns, <strong>${escapeHtml(country)}</strong> is expected to generate <strong>£${fmtNum(next.forecast)}</strong> next month${change !== null ? ` — that's ${change >= 0 ? '<strong style="color:#10b981">+' : '<strong style="color:#ef4444">'}${change}%</strong> vs this month` : ''}.`),
       peakMonth ? insight('amber', '📅',
         `The strongest forecast month in the next 3 months is <strong>${peakMonth}</strong>. Plan your stock and promotions around this period.`)
         : '',
@@ -850,7 +850,8 @@ function navigate(section) {
   document.getElementById('topbar-sub').textContent   = meta.sub   || '';
 
   state.activeSection = section;
-  SECTION_LOADERS[section]?.();
+  const loader = SECTION_LOADERS[section];
+  if (loader) loader().catch(err => console.error(`Failed to load "${section}" section:`, err));
 }
 
 /* ── Multi-select dropdown ───────────────────────────────────────────────────── */
@@ -862,8 +863,8 @@ function buildCountryDropdown(countries) {
     const filtered = countries.filter(c => c.toLowerCase().includes(filter.toLowerCase()));
     list.innerHTML = filtered.map(c => `
       <label class="dropdown-item">
-        <input type="checkbox" value="${c}" ${state.filters.countries.includes(c) ? 'checked' : ''}>
-        ${c}
+        <input type="checkbox" value="${escapeHtml(c)}" ${state.filters.countries.includes(c) ? 'checked' : ''}>
+        ${escapeHtml(c)}
       </label>
     `).join('');
     list.querySelectorAll('input[type=checkbox]').forEach(cb => {
@@ -912,6 +913,16 @@ function hexA(hex, alpha) {
 function truncate(str, n) {
   if (!str) return '';
   return str.length > n ? str.slice(0, n) + '…' : str;
+}
+
+function escapeHtml(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function downloadCSV(key) {
@@ -969,8 +980,9 @@ async function init() {
     // Destroy all charts so they rebuild fresh
     Object.values(state.charts).forEach(c => c.destroy());
     state.charts = {};
-    loadKPIs();
-    SECTION_LOADERS[state.activeSection]?.();
+    loadKPIs().catch(err => console.error('Failed to load KPIs:', err));
+    const loader = SECTION_LOADERS[state.activeSection];
+    if (loader) loader().catch(err => console.error(`Failed to load "${state.activeSection}" section:`, err));
   });
 
   // Load initial data
@@ -978,4 +990,12 @@ async function init() {
   navigate('overview');
 }
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', () => {
+  init().catch(err => {
+    console.error('Dashboard failed to initialise:', err);
+    document.getElementById('app').innerHTML =
+      '<div style="padding:40px;color:#94a3b8;font-family:sans-serif">' +
+      'Could not load the dashboard. Is the API running and has <code>load_data.py</code> been run? ' +
+      'Check the browser console for details.</div>';
+  });
+});
